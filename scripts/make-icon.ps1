@@ -5,6 +5,48 @@ $root = Split-Path -Parent $PSScriptRoot
 $assets = Join-Path $root 'assets'
 if (-not (Test-Path $assets)) { New-Item -ItemType Directory -Path $assets | Out-Null }
 
+# If a logo source exists, build the icon from it (keeps the monster logo).
+$logoSrc = Join-Path $assets 'logo.png'
+if (Test-Path $logoSrc) {
+  $img = [System.Drawing.Image]::FromFile($logoSrc)
+  $size = 256
+  $bmp = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+  $g.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+  $g.DrawImage($img, 0, 0, $size, $size)
+  $g.Dispose()
+  $img.Dispose()
+
+  $pngPath = Join-Path $assets 'icon.png'
+  $bmp.Save($pngPath, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+
+  $bytes = [System.IO.File]::ReadAllBytes($pngPath)
+  $icoPath = Join-Path $assets 'icon.ico'
+  $fs = [System.IO.File]::Create($icoPath)
+  $bw = New-Object System.IO.BinaryWriter($fs)
+  $bw.Write([UInt16]0)
+  $bw.Write([UInt16]1)
+  $bw.Write([UInt16]1)
+  $bw.Write([Byte]0)
+  $bw.Write([Byte]0)
+  $bw.Write([Byte]0)
+  $bw.Write([Byte]0)
+  $bw.Write([UInt16]1)
+  $bw.Write([UInt16]32)
+  $bw.Write([UInt32]$bytes.Length)
+  $bw.Write([UInt32]22)
+  $bw.Write($bytes)
+  $bw.Flush()
+  $bw.Close()
+
+  Write-Host "Иконка из логотипа: $pngPath, $icoPath"
+  return
+}
+
 $size = 256
 $bmp = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($bmp)

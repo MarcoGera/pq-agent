@@ -149,13 +149,22 @@ button {
   width: 34px;
   height: 34px;
   border-radius: 10px;
+  overflow: hidden;
   font-weight: 800;
   font-size: 18px;
   color: var(--accent-ink);
-  background: linear-gradient(150deg, #b6f4b6 0%, #6dd68c 45%, #35a971 100%);
+  background: #0d120f;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 6px 18px rgba(70, 196, 122, 0.22);
+}
+
+.logo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .logo-mark.xl {

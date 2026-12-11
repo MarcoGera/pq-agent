@@ -1,0 +1,10 @@
+﻿node_modules/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+.pickle/
+.pq-agent/
+PQ-Agent-portable-*.zip
+
+PQ-Agent-portable.zip

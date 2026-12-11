@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>[PQ] Agent</title>
+    <link rel="icon" href="../assets/icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <div class="logo-mark">PQ</div>
+          <div class="brand-text">
+            <span class="brand-name">[PQ] Agent</span>
+            <span class="brand-sub">AI-агент</span>
+          </div>
+        </div>
+
+        <button class="new-chat" id="newChat">
+          <span class="nc-plus">＋</span>
+          <span>Новый чат</span>
+          <kbd>Ctrl N</kbd>
+        </button>
+
+        <div class="conv-list" id="convList"></div>
+
+        <div class="sidebar-foot">
+          <button class="foot-item" id="wsChip" title="Сменить рабочую папку">
+            <span class="fi-ico">▣</span>
+            <span class="fi-text" id="wsLabel">Рабочая папка</span>
+          </button>
+          <button class="foot-item" id="modelChip" title="Настройки модели">
+            <span class="dot" id="modelDot"></span>
+            <span class="fi-text" id="modelLabel">Модель…</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="backdrop" id="backdrop"></div>
+
+      <main class="main">
+        <header class="topbar">
+          <button class="icon-btn menu-btn" id="menuBtn" title="Меню">☰</button>
+          <div class="top-title">
+            <h1 id="chatTitle">Новый чат</h1>
+            <div class="top-sub" id="chatSub"></div>
+          </div>
+          <div class="top-actions">
+            <button class="pill" id="wsPill" title="Рабочая папка"></button>
+            <button class="pill model-pill" id="modelPill" title="Настройки модели">
+              <span class="dot" id="modelPillDot"></span>
+              <span id="modelPillText">Модель</span>
+            </button>
+            <button class="icon-btn" id="settingsBtn" title="Настройки">⚙</button>
+          </div>
+        </header>
+
+        <div class="chat" id="chat">
+          <div class="empty" id="empty">
+            <div class="empty-inner">
+              <div class="logo-mark xl">PQ</div>
+              <h2>Чем займёмся?</h2>
+              <p class="empty-sub">
+                Агент: читает файлы, пишет код, запускает команды. Работает на локальной
+                GGUF-модели офлайн или через облачную модель по API.
+              </p>
+
+              <div class="suggestions">
+                <button data-prompt="Проанализируй рабочую папку и расскажи, что за проект.">
+                  <b>◈</b> Проанализируй проект
+                </button>
+                <button data-prompt="Найди в коде потенциальные баги и предложи исправления.">
+                  <b>⌕</b> Найди баги
+                </button>
+                <button data-prompt="Напиши на Python скрипт, который переименовывает все .txt файлы по шаблону.">
+                  <b>⌘</b> Напиши скрипт
+                </button>
+                <button data-prompt="Покажи файлы в рабочей папке и кратко объясни их назначение.">
+                  <b>▤</b> Покажи файлы
+                </button>
+              </div>
+
+              <div class="setup-card" id="setupCard" hidden>
+                <div class="setup-head">
+                  <span class="setup-badge">Локальная модель</span>
+                  <span class="muted" id="setupSize">≈2 ГБ · без API</span>
+                </div>
+                <p>
+                  Чтобы [PQ] Agent думал и анализировал по-настоящему, скачайте модель.
+                  Она работает офлайн, прямо на этом компьютере.
+                </p>
+                <div class="row">
+                  <button class="btn primary" id="setupDownload">Скачать Qwen2.5-3B</button>
+                  <button class="btn" id="setupSmall">1.5B — быстрее</button>
+                  <button class="btn ghost" id="setupPick">Выбрать .gguf</button>
+                </div>
+                <div class="progress" id="setupProgress" hidden>
+                  <div class="progress-bar"><span></span></div>
+                  <div class="progress-text"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="messages" id="messages"></div>
+        </div>
+
+        <div class="composer-wrap">
+          <div class="composer">
+            <textarea
+              id="input"
+              rows="1"
+              placeholder="Спросите [PQ] Agent или попросите что-то сделать…"
+            ></textarea>
+            <div class="composer-bar">
+              <div class="composer-left">
+                <button class="chip-btn" id="attachBtn" title="Выбрать рабочую папку">
+                  <span>▣</span> Папка
+                </button>
+                <button class="chip-btn toggle on" id="thinkToggle" title="Показывать размышления">
+                  <span>◍</span> Размышления
+                </button>
+              </div>
+              <div class="composer-right">
+                <span class="composer-model" id="composerModel"></span>
+                <button class="send-btn" id="sendBtn" title="Отправить (Enter)">↑</button>
+                <button class="send-btn stop" id="stopBtn" hidden title="Остановить">■</button>
+              </div>
+            </div>
+          </div>
+          <div class="composer-hint">
+            Enter — отправить · Shift+Enter — новая строка · локальная или облачная модель
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal-root" id="settingsModal" hidden>
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal" role="dialog" aria-modal="true" aria-label="Настройки">
+        <header>
+          <h2>Настройки</h2>
+          <button class="icon-btn" data-close title="Закрыть">✕</button>
+        </header>
+        <div class="modal-body">
+          <section>
+            <h3>Источник модели</h3>
+            <div class="seg" id="providerSeg">
+              <button type="button" class="seg-btn" data-provider="local">Локальная (офлайн)</button>
+              <button type="button" class="seg-btn" data-provider="cloud">Облачная (API)</button>
+            </div>
+            <p class="hint" id="providerHint"></p>
+          </section>
+
+          <section id="cloudSection" hidden>
+            <h3>Облачная модель</h3>
+            <label class="field">
+              <span>API Base URL</span>
+              <input class="input" id="setCloudBase" placeholder="https://api.openai.com/v1" spellcheck="false" />
+            </label>
+            <label class="field">
+              <span>API-ключ</span>
+              <input class="input" id="setCloudKey" type="password" placeholder="sk-…" spellcheck="false" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Название модели</span>
+              <input class="input" id="setCloudModel" placeholder="gpt-4o-mini" spellcheck="false" />
+            </label>
+            <div class="row wrap">
+              <button type="button" class="btn" id="cloudTest">Проверить подключение</button>
+            </div>
+            <p class="hint">
+              Поддерживается любой OpenAI-совместимый API: OpenAI, OpenRouter, Groq, Together,
+              LM Studio, Ollama (<code>/v1</code>). Запросы идут на указанный сервер, ключ
+              хранится локально.
+            </p>
+          </section>
+
+          <section id="localSection">
+            <h3>Локальная модель</h3>
+            <div class="model-current">
+              <span class="dot" id="setModelDot"></span>
+              <div class="mc-text">
+                <div id="setModelName">Не выбрана</div>
+                <div class="muted small" id="setModelPath">—</div>
+              </div>
+            </div>
+            <div class="row wrap">
+              <button class="btn primary" id="downloadStandard">Скачать 3B (≈2 ГБ)</button>
+              <button class="btn" id="downloadSmall">Скачать 1.5B (≈1 ГБ)</button>
+              <button class="btn" id="pickModel">Выбрать .gguf…</button>
+            </div>
+            <div class="progress" id="dlProgress" hidden>
+              <div class="progress-bar"><span id="dlBar"></span></div>
+              <div class="progress-text" id="dlText"></div>
+            </div>
+            <p class="hint">
+              Модель хранится в <code>%USERPROFILE%\.pq-agent\models</code>. Поддерживается любой
+              GGUF-файл. Всё работает офлайн.
+            </p>
+          </section>
+
+          <section>
+            <h3>Рабочая папка</h3>
+            <div class="row">
+              <input class="input" id="setWorkspace" readonly />
+              <button class="btn" id="pickWorkspace">Изменить…</button>
+            </div>
+            <p class="hint">Агент читает и изменяет файлы только внутри этой папки.</p>
+          </section>
+
+          <section>
+            <h3>Параметры</h3>
+            <label class="field">
+              <span>Температура <b id="tempVal"></b></span>
+              <input type="range" id="setTemp" min="0" max="1.5" step="0.05" />
+            </label>
+            <label class="field">
+              <span>Максимум токенов ответа <b id="maxTokVal"></b></span>
+              <input type="range" id="setMaxTokens" min="128" max="4096" step="128" />
+            </label>
+            <label class="field">
+              <span>Размер контекста <b id="ctxVal"></b></span>
+              <input type="range" id="setContext" min="2048" max="16384" step="1024" />
+            </label>
+            <label class="field check">
+              <input type="checkbox" id="setThoughts" />
+              <span>Показывать размышления по умолчанию</span>
+            </label>
+            <label class="field">
+              <span>Дополнительные указания для модели</span>
+              <textarea id="setExtra" rows="3" placeholder="Например: отвечай кратко, используй TypeScript…"></textarea>
+            </label>
+          </section>
+
+          <section>
+            <h3>О программе</h3>
+            <p class="hint" id="aboutText"></p>
+          </section>
+        </div>
+        <footer>
+          <button class="btn" data-close>Отмена</button>
+          <button class="btn primary" id="saveSettings">Сохранить</button>
+        </footer>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts"></div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

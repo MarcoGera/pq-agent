@@ -12,7 +12,7 @@ ipcRenderer.on("pq-agent:event", (_event, payload) => {
   }
 });
 
-contextBridge.exposeInMainWorld("pq-agent", {
+contextBridge.exposeInMainWorld("pqAgent", {
   getState: () => ipcRenderer.invoke("state:get"),
   saveSettings: (patch) => ipcRenderer.invoke("settings:save", patch),
   pickWorkspace: () => ipcRenderer.invoke("workspace:pick"),

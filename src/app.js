@@ -1,4 +1,4 @@
-﻿import { renderMarkdown, escapeHtml } from "./markdown.js";
+import { renderMarkdown, escapeHtml } from "./markdown.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -88,14 +88,25 @@ const state = {
 let draftProvider = "local";
 
 const TOOL_ICONS = {
-  list_dir: "в–¤",
-  read_file: "в—§",
-  write_file: "вњЋ",
-  replace_in_file: "в‡„",
-  delete_path: "вЉ—",
-  run_command: "вЂє_",
-  search_files: "вЊ•",
-  get_time: "в—·",
+  list_dir: "▤",
+  read_file: "◧",
+  write_file: "✎",
+  replace_in_file: "⇄",
+  delete_path: "⊗",
+  run_command: "›_",
+  search_files: "⌕",
+  get_time: "◷",
+};
+
+const TOOL_LABELS = {
+  list_dir: "просмотр папки",
+  read_file: "чтение файла",
+  write_file: "запись файла",
+  replace_in_file: "правку файла",
+  delete_path: "удаление",
+  run_command: "команду",
+  search_files: "поиск",
+  get_time: "время",
 };
 
 /* ------------------------------ helpers ------------------------------ */
@@ -108,22 +119,22 @@ function formatTime(ts) {
   if (sameDay) return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
   const y = new Date(now);
   y.setDate(now.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return "РІС‡РµСЂР°";
+  if (d.toDateString() === y.toDateString()) return "вчера";
   return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
 }
 
 function shortPath(p) {
-  if (!p) return "РїР°РїРєР° РЅРµ РІС‹Р±СЂР°РЅР°";
+  if (!p) return "папка не выбрана";
   const parts = p.replace(/[\\/]+$/, "").split(/[\\/]/);
   if (parts.length <= 2) return p;
-  return "вЂ¦\\" + parts.slice(-2).join("\\");
+  return "…\\" + parts.slice(-2).join("\\");
 }
 
 function bytes(n) {
-  if (!n) return "0 Р‘";
-  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " РљР‘";
-  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(0) + " РњР‘";
-  return (n / 1024 / 1024 / 1024).toFixed(2) + " Р“Р‘";
+  if (!n) return "0 Б";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + " КБ";
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(0) + " МБ";
+  return (n / 1024 / 1024 / 1024).toFixed(2) + " ГБ";
 }
 
 function dotClass(status) {
@@ -140,16 +151,16 @@ function modelLabel(model) {
           ? m.modelName
           : m.modelName.replace(/\.gguf$/i, "")
         : isCloud
-          ? "РћР±Р»Р°С‡РЅР°СЏ РјРѕРґРµР»СЊ"
-          : "РњРѕРґРµР»СЊ Р·Р°РіСЂСѓР¶РµРЅР°";
+          ? "Облачная модель"
+          : "Модель загружена";
     case "loading":
-      return isCloud ? "РџРѕРґРєР»СЋС‡РµРЅРёРµ Рє APIвЂ¦" : "Р—Р°РіСЂСѓР·РєР° РјРѕРґРµР»РёвЂ¦";
+      return isCloud ? "Подключение к API…" : "Загрузка модели…";
     case "idle":
-      return "РњРѕРґРµР»СЊ РіРѕС‚РѕРІР° Рє Р·Р°РїСѓСЃРєСѓ";
+      return "Модель готова к запуску";
     case "error":
-      return "РћС€РёР±РєР° РјРѕРґРµР»Рё";
+      return "Ошибка модели";
     default:
-      return isCloud ? "РћР±Р»Р°С‡РЅР°СЏ РјРѕРґРµР»СЊ РЅРµ РЅР°СЃС‚СЂРѕРµРЅР°" : "РњРѕРґРµР»СЊ РЅРµ СѓСЃС‚Р°РЅРѕРІР»РµРЅР°";
+      return isCloud ? "Облачная модель не настроена" : "Модель не установлена";
   }
 }
 
@@ -197,13 +208,13 @@ function applyModel() {
   dom.composerModel.textContent =
     model.status === "ready"
       ? isCloud
-        ? "РѕР±Р»Р°С‡РЅР°СЏ РјРѕРґРµР»СЊ"
-        : "Р»РѕРєР°Р»СЊРЅР°СЏ РјРѕРґРµР»СЊ"
-      : "РґРµРјРѕ-СЂРµР¶РёРј";
+        ? "облачная модель"
+        : "локальная модель"
+      : "демо-режим";
 
   dom.setModelDot.className = cls;
-  dom.setModelName.textContent = model.modelName || "РќРµ РІС‹Р±СЂР°РЅР°";
-  dom.setModelPath.textContent = model.modelPath || "вЂ”";
+  dom.setModelName.textContent = model.modelName || "Не выбрана";
+  dom.setModelPath.textContent = model.modelPath || "—";
 
   const showSetup =
     !isCloud && (model.status === "missing" || model.status === "error") && !state.streaming;
@@ -229,8 +240,8 @@ function updateProviderUI() {
   if (dom.providerHint) {
     dom.providerHint.textContent =
       provider === "cloud"
-        ? "Р—Р°РїСЂРѕСЃС‹ СѓС…РѕРґСЏС‚ РЅР° РѕР±Р»Р°С‡РЅС‹Р№ API. РќСѓР¶РµРЅ РёРЅС‚РµСЂРЅРµС‚ Рё API-РєР»СЋС‡ (РµСЃР»Рё С‚СЂРµР±СѓРµС‚СЃСЏ)."
-        : "РњРѕРґРµР»СЊ СЂР°Р±РѕС‚Р°РµС‚ РѕС„Р»Р°Р№РЅ РЅР° СЌС‚РѕРј РєРѕРјРїСЊСЋС‚РµСЂРµ, РґР°РЅРЅС‹Рµ РЅРµ РїРѕРєРёРґР°СЋС‚ РµРіРѕ.";
+        ? "Запросы уходят на облачный API. Нужен интернет и API-ключ (если требуется)."
+        : "Модель работает офлайн на этом компьютере, данные не покидают его.";
   }
 }
 
@@ -238,7 +249,7 @@ function refreshWorkspaceUI() {
   const ws = state.settings?.workspace || "";
   dom.wsLabel.textContent = shortPath(ws);
   dom.wsLabel.title = ws;
-  dom.wsPill.innerHTML = '<span class="fi-ico">в–Ј</span><span></span>';
+  dom.wsPill.innerHTML = '<span class="fi-ico">▣</span><span></span>';
   dom.wsPill.querySelector("span:last-child").textContent = shortPath(ws);
   dom.wsPill.title = ws;
 }
@@ -246,12 +257,12 @@ function refreshWorkspaceUI() {
 function updateHeader() {
   const conv = state.activeConv;
   if (conv) {
-    dom.chatTitle.textContent = conv.title || "РќРѕРІС‹Р№ С‡Р°С‚";
+    dom.chatTitle.textContent = conv.title || "Новый чат";
     const count = conv.messages?.length || 0;
     dom.chatSub.textContent =
-      shortPath(conv.workspace || state.settings?.workspace) + (count ? ` В· ${count} СЃРѕРѕР±С‰.` : "");
+      shortPath(conv.workspace || state.settings?.workspace) + (count ? ` · ${count} сообщ.` : "");
   } else {
-    dom.chatTitle.textContent = "РќРѕРІС‹Р№ С‡Р°С‚";
+    dom.chatTitle.textContent = "Новый чат";
     dom.chatSub.textContent = shortPath(state.settings?.workspace);
   }
 }
@@ -262,7 +273,7 @@ function renderSidebar() {
   dom.convList.innerHTML = "";
   if (!state.conversations.length) {
     dom.convList.innerHTML =
-      '<div class="empty-list">РџРѕРєР° РЅРµС‚ С‡Р°С‚РѕРІ.<br>РќР°С‡РЅРёС‚Рµ РЅРѕРІС‹Р№ СЂР°Р·РіРѕРІРѕСЂ.</div>';
+      '<div class="empty-list">Пока нет чатов.<br>Начните новый разговор.</div>';
     return;
   }
   for (const conv of state.conversations) {
@@ -274,8 +285,8 @@ function renderSidebar() {
       '<span class="conv-title"></span>' +
       '<span class="conv-time"></span>' +
       "</button>" +
-      '<button class="conv-del" type="button" title="РЈРґР°Р»РёС‚СЊ С‡Р°С‚">вњ•</button>';
-    item.querySelector(".conv-title").textContent = conv.title || "РќРѕРІС‹Р№ С‡Р°С‚";
+      '<button class="conv-del" type="button" title="Удалить чат">✕</button>';
+    item.querySelector(".conv-title").textContent = conv.title || "Новый чат";
     item.querySelector(".conv-time").textContent = formatTime(conv.updatedAt);
     dom.convList.appendChild(item);
   }
@@ -329,7 +340,7 @@ function renderBlock(block) {
     const details = document.createElement("details");
     details.className = "thought";
     details.open = !!state.thoughts;
-    details.innerHTML = "<summary>Р Р°Р·РјС‹С€Р»РµРЅРёСЏ</summary><div class='thought-body'><div class='prose'></div></div>";
+    details.innerHTML = "<summary>Размышления</summary><div class='thought-body'><div class='prose'></div></div>";
     details.querySelector(".prose").innerHTML = renderMarkdown(block.text || "");
     return details;
   }
@@ -349,7 +360,7 @@ function formatArgs(args) {
   const parts = Object.entries(args).map(([k, v]) => {
     let val = typeof v === "string" ? v : JSON.stringify(v);
     if (val == null) val = String(v);
-    if (val.length > 70) val = val.slice(0, 67) + "вЂ¦";
+    if (val.length > 70) val = val.slice(0, 67) + "…";
     return `${k}: ${val}`;
   });
   return parts.join("  ");
@@ -359,7 +370,7 @@ function createToolCard(block) {
   const card = document.createElement("div");
   card.className = "tool";
   card.dataset.toolId = block.id || "";
-  const icon = TOOL_ICONS[block.name] || "вљ™";
+  const icon = TOOL_ICONS[block.name] || "⚙";
   card.innerHTML =
     '<div class="tool-head">' +
     '<span class="tool-ico"></span>' +
@@ -367,7 +378,7 @@ function createToolCard(block) {
     '<span class="tool-args"></span>' +
     '<span class="tool-meta"><span class="tool-dur"></span><span class="tool-status"></span></span>' +
     "</div>" +
-    '<details class="tool-body"><summary>Р РµР·СѓР»СЊС‚Р°С‚</summary><pre></pre></details>';
+    '<details class="tool-body"><summary>Результат</summary><pre></pre></details>';
   card.querySelector(".tool-ico").textContent = icon;
   card.querySelector(".tool-name").textContent = block.name || "tool";
   const args = formatArgs(block.args);
@@ -385,12 +396,12 @@ function applyToolStatus(card, { ok, durationMs, output }) {
     status.innerHTML = '<span class="spinner"></span>';
   } else {
     status.className = "tool-status " + (ok ? "ok" : "fail");
-    status.textContent = ok ? "вњ“" : "вњ•";
+    status.textContent = ok ? "✓" : "✕";
   }
-  if (durationMs) dur.textContent = durationMs < 1000 ? `${durationMs} РјСЃ` : `${(durationMs / 1000).toFixed(1)} СЃ`;
+  if (durationMs) dur.textContent = durationMs < 1000 ? `${durationMs} мс` : `${(durationMs / 1000).toFixed(1)} с`;
   if (output !== undefined) {
     const pre = card.querySelector("pre");
-    if (pre) pre.textContent = output || "(РїСѓСЃС‚Рѕ)";
+    if (pre) pre.textContent = output || "(пусто)";
   }
 }
 
@@ -490,7 +501,7 @@ function liveError(message) {
   removeTyping(live);
   const div = document.createElement("div");
   div.className = "block error";
-  div.textContent = "РћС€РёР±РєР°: " + message;
+  div.textContent = "Ошибка: " + message;
   live.body.appendChild(div);
   scrollToBottom();
 }
@@ -562,7 +573,7 @@ async function newChat() {
 }
 
 async function deleteConversation(id) {
-  if (!confirm("РЈРґР°Р»РёС‚СЊ СЌС‚РѕС‚ С‡Р°С‚?")) return;
+  if (!confirm("Удалить этот чат?")) return;
   await window.pqAgent.deleteConversation(id);
   state.conversations = state.conversations.filter((c) => c.id !== id);
   if (state.activeId === id) {
@@ -620,7 +631,7 @@ async function sendMessage() {
 
   const result = await window.pqAgent.sendChat(conv.id, text);
   if (result && result.ok === false) {
-    toast(result.error || "РќРµ СѓРґР°Р»РѕСЃСЊ РѕС‚РїСЂР°РІРёС‚СЊ СЃРѕРѕР±С‰РµРЅРёРµ", "error");
+    toast(result.error || "Не удалось отправить сообщение", "error");
     setStreaming(false);
   }
 }
@@ -637,8 +648,8 @@ function fillSettings() {
   const m = state.model || {};
   draftProvider = s.provider === "cloud" ? "cloud" : "local";
   dom.setModelDot.className = "dot " + dotClass(m.status);
-  dom.setModelName.textContent = m.modelName || "РќРµ РІС‹Р±СЂР°РЅР°";
-  dom.setModelPath.textContent = m.modelPath || "вЂ”";
+  dom.setModelName.textContent = m.modelName || "Не выбрана";
+  dom.setModelPath.textContent = m.modelPath || "—";
   dom.setWorkspace.value = s.workspace || "";
   dom.setTemp.value = s.temperature ?? 0.7;
   dom.setMaxTokens.value = s.maxTokens ?? 1024;
@@ -653,8 +664,8 @@ function fillSettings() {
   dom.maxTokVal.textContent = String(dom.setMaxTokens.value);
   dom.ctxVal.textContent = String(dom.setContext.value);
   dom.aboutText.textContent =
-    `[PQ] Agent ${state.appVersion || ""} В· Electron ${state.versions.electron || "?"} В· ` +
-    `Node ${state.versions.node || "?"} В· Р»РѕРєР°Р»СЊРЅС‹Рµ (GGUF) Рё РѕР±Р»Р°С‡РЅС‹Рµ (OpenAI-СЃРѕРІРјРµСЃС‚РёРјС‹Рµ) РјРѕРґРµР»Рё.`;
+    `[PQ] Agent ${state.appVersion || ""} · Electron ${state.versions.electron || "?"} · ` +
+    `Node ${state.versions.node || "?"} · локальные (GGUF) и облачные (OpenAI-совместимые) модели.`;
   setProgress(dom.dlProgress, state.download.percent, state.download.text, state.download.active);
 }
 
@@ -709,13 +720,13 @@ async function saveSettings() {
   closeSettings();
   toast(
     draftProvider === "cloud"
-      ? "РќР°СЃС‚СЂРѕР№РєРё СЃРѕС…СЂР°РЅРµРЅС‹. РСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РѕР±Р»Р°С‡РЅР°СЏ РјРѕРґРµР»СЊ."
-      : "РќР°СЃС‚СЂРѕР№РєРё СЃРѕС…СЂР°РЅРµРЅС‹",
+      ? "Настройки сохранены. Используется облачная модель."
+      : "Настройки сохранены",
   );
 }
 
 async function startDownload(variant) {
-  state.download = { active: true, percent: 0, text: "РќР°С‡РёРЅР°СЋ Р·Р°РіСЂСѓР·РєСѓвЂ¦" };
+  state.download = { active: true, percent: 0, text: "Начинаю загрузку…" };
   setDownloadControls();
   setProgress(dom.dlProgress, 0, state.download.text, true);
   setProgress(dom.setupProgress, 0, state.download.text, true);
@@ -723,14 +734,14 @@ async function startDownload(variant) {
   if (res && res.ok === false) {
     state.download.active = false;
     setDownloadControls();
-    toast(res.error || "РќРµ СѓРґР°Р»РѕСЃСЊ РЅР°С‡Р°С‚СЊ Р·Р°РіСЂСѓР·РєСѓ", "error");
+    toast(res.error || "Не удалось начать загрузку", "error");
   }
 }
 
 function updateDownload(ev) {
   if (ev.phase === "start" || ev.phase === "progress") {
     const percent = ev.percent || 0;
-    const text = `РЎРєР°С‡РёРІР°РЅРёРµ РјРѕРґРµР»Рё: ${bytes(ev.received)} РёР· ${bytes(ev.total)} (${percent.toFixed(1)}%)`;
+    const text = `Скачивание модели: ${bytes(ev.received)} из ${bytes(ev.total)} (${percent.toFixed(1)}%)`;
     state.download = { active: true, percent, text };
     setProgress(dom.dlProgress, percent, text, true);
     setProgress(dom.setupProgress, percent, text, true);
@@ -738,11 +749,11 @@ function updateDownload(ev) {
     return;
   }
   if (ev.phase === "done") {
-    state.download = { active: false, percent: 100, text: "РњРѕРґРµР»СЊ СЃРєР°С‡Р°РЅР°. Р—Р°РіСЂСѓР¶Р°СЋ РІ РїР°РјСЏС‚СЊвЂ¦" };
+    state.download = { active: false, percent: 100, text: "Модель скачана. Загружаю в память…" };
     setProgress(dom.dlProgress, 100, state.download.text, true);
     setProgress(dom.setupProgress, 100, state.download.text, true);
     setDownloadControls();
-    toast("РњРѕРґРµР»СЊ СЃРєР°С‡Р°РЅР° вЂ” Р·Р°РіСЂСѓР¶Р°СЋ РµС‘ РІ РїР°РјСЏС‚СЊ");
+    toast("Модель скачана — загружаю её в память");
     return;
   }
   if (ev.phase === "cancelled") {
@@ -750,7 +761,7 @@ function updateDownload(ev) {
     setProgress(dom.dlProgress, 0, "", false);
     setProgress(dom.setupProgress, 0, "", false);
     setDownloadControls();
-    toast("Р—Р°РіСЂСѓР·РєР° РѕС‚РјРµРЅРµРЅР°", "warn");
+    toast("Загрузка отменена", "warn");
     return;
   }
   if (ev.phase === "error") {
@@ -758,7 +769,7 @@ function updateDownload(ev) {
     setProgress(dom.dlProgress, 0, "", false);
     setProgress(dom.setupProgress, 0, "", false);
     setDownloadControls();
-    toast("РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё: " + (ev.message || "РЅРµРёР·РІРµСЃС‚РЅРѕ"), "error");
+    toast("Ошибка загрузки: " + (ev.message || "неизвестно"), "error");
   }
 }
 
@@ -767,7 +778,7 @@ async function pickModel() {
   if (res?.ok) {
     state.model = res.model;
     applyModel();
-    toast("РњРѕРґРµР»СЊ РІС‹Р±СЂР°РЅР°");
+    toast("Модель выбрана");
   }
 }
 
@@ -775,17 +786,17 @@ async function testCloud() {
   if (!dom.cloudTest) return;
   dom.cloudTest.disabled = true;
   const prev = dom.cloudTest.textContent;
-  dom.cloudTest.textContent = "РџСЂРѕРІРµСЂСЏСЋвЂ¦";
+  dom.cloudTest.textContent = "Проверяю…";
   try {
     const res = await window.pqAgent.testCloud({
       cloudBaseUrl: dom.setCloudBase.value.trim() || "https://api.openai.com/v1",
       cloudApiKey: dom.setCloudKey.value.trim(),
       cloudModel: dom.setCloudModel.value.trim(),
     });
-    if (res?.ok) toast("РџРѕРґРєР»СЋС‡РµРЅРёРµ Рє API СЂР°Р±РѕС‚Р°РµС‚");
-    else toast("РќРµ СѓРґР°Р»РѕСЃСЊ РїРѕРґРєР»СЋС‡РёС‚СЊСЃСЏ: " + (res?.error || "РЅРµРёР·РІРµСЃС‚РЅРѕ"), "error");
+    if (res?.ok) toast("Подключение к API работает");
+    else toast("Не удалось подключиться: " + (res?.error || "неизвестно"), "error");
   } catch (e) {
-    toast("РћС€РёР±РєР° РїСЂРѕРІРµСЂРєРё: " + (e?.message || e), "error");
+    toast("Ошибка проверки: " + (e?.message || e), "error");
   } finally {
     dom.cloudTest.disabled = false;
     dom.cloudTest.textContent = prev;
@@ -813,7 +824,7 @@ async function changeWorkspace() {
   refreshWorkspaceUI();
   applyModel();
   updateHeader();
-  toast("Р Р°Р±РѕС‡Р°СЏ РїР°РїРєР°: " + p);
+  toast("Рабочая папка: " + p);
 }
 
 function updateThoughts() {
@@ -883,8 +894,8 @@ async function handleEvent(ev) {
       break;
     case "turn-error":
       setStreaming(false);
-      liveError(ev.message || "РЅРµРёР·РІРµСЃС‚РЅР°СЏ РѕС€РёР±РєР°");
-      toast(ev.message || "РћС€РёР±РєР° РіРµРЅРµСЂР°С†РёРё", "error");
+      liveError(ev.message || "неизвестная ошибка");
+      toast(ev.message || "Ошибка генерации", "error");
       break;
     case "model-status":
       state.model = ev.model;
@@ -938,7 +949,7 @@ function bind() {
 
   dom.chatTitle.addEventListener("dblclick", async () => {
     if (!state.activeConv) return;
-    const title = prompt("РќР°Р·РІР°РЅРёРµ С‡Р°С‚Р°", state.activeConv.title || "");
+    const title = prompt("Название чата", state.activeConv.title || "");
     if (title == null) return;
     const summary = await window.pqAgent.renameConversation(state.activeConv.id, title);
     if (summary) {
@@ -1044,10 +1055,10 @@ function bind() {
           }
         }
         if (ok) {
-          copy.textContent = "РЎРєРѕРїРёСЂРѕРІР°РЅРѕ";
-          setTimeout(() => (copy.textContent = "РљРѕРїРёСЂРѕРІР°С‚СЊ"), 1500);
+          copy.textContent = "Скопировано";
+          setTimeout(() => (copy.textContent = "Копировать"), 1500);
         } else {
-          toast("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРєРѕРїРёСЂРѕРІР°С‚СЊ", "warn");
+          toast("Не удалось скопировать", "warn");
         }
       }
     }
@@ -1100,5 +1111,5 @@ async function init() {
 
 init().catch((err) => {
   console.error(err);
-  toast("РћС€РёР±РєР° Р·Р°РїСѓСЃРєР° РёРЅС‚РµСЂС„РµР№СЃР°: " + (err?.message || err), "error");
+  toast("Ошибка запуска интерфейса: " + (err?.message || err), "error");
 });

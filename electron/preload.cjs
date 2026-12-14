@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+﻿const { contextBridge, ipcRenderer } = require("electron");
 
 const listeners = new Set();
 
@@ -22,6 +22,9 @@ contextBridge.exposeInMainWorld("pqAgent", {
   getConversation: (id) => ipcRenderer.invoke("conv:get", id),
   deleteConversation: (id) => ipcRenderer.invoke("conv:delete", id),
   renameConversation: (id, title) => ipcRenderer.invoke("conv:rename", { id, title }),
+  pinConversation: (id, pinned) => ipcRenderer.invoke("conv:pin", { id, pinned }),
+  exportConversation: (id) => ipcRenderer.invoke("conv:export", { id }),
+  importConversations: () => ipcRenderer.invoke("conv:import"),
   setConversationWorkspace: (id, workspace) =>
     ipcRenderer.invoke("conv:set-workspace", { id, workspace }),
 

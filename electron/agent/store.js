@@ -1,4 +1,4 @@
-import fs from "node:fs/promises";
+﻿import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -69,12 +69,21 @@ export class Store {
       createdAt: conv.createdAt || Date.now(),
       messageCount: conv.messages?.length || 0,
       workspace: conv.workspace || "",
+      pinned: !!conv.pinned,
+      pinnedAt: conv.pinnedAt || 0,
     };
   }
 
   listConversations() {
     return [...this.data.conversations]
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .sort((a, b) => {
+        const ap = a.pinned ? 1 : 0;
+        const bp = b.pinned ? 1 : 0;
+        if (ap !== bp) return bp - ap;
+        const at = a.pinned ? (a.pinnedAt || a.updatedAt || 0) : (a.updatedAt || 0);
+        const bt = b.pinned ? (b.pinnedAt || b.updatedAt || 0) : (b.updatedAt || 0);
+        return bt - at;
+      })
       .map((c) => this.summary(c));
   }
 
@@ -91,6 +100,8 @@ export class Store {
       updatedAt: now,
       workspace: workspace || this.settings.workspace || os.homedir(),
       messages: [],
+      pinned: false,
+      pinnedAt: 0,
     };
     this.data.conversations.push(conv);
     return conv;
@@ -111,5 +122,81 @@ export class Store {
     conv.updatedAt = Date.now();
     await this.save();
     return this.summary(conv);
+  }
+
+  async pinConversation(id, pinned) {
+    const conv = this.getConversation(id);
+    if (!conv) return null;
+    conv.pinned = !!pinned;
+    conv.pinnedAt = conv.pinned ? Date.now() : 0;
+    conv.updatedAt = Date.now();
+    await this.save();
+    return this.summary(conv);
+  }
+
+  exportConversation(id) {
+    const conv = this.getConversation(id);
+    if (!conv) return null;
+    return JSON.parse(JSON.stringify(conv));
+  }
+
+  exportAllConversations() {
+    return JSON.parse(JSON.stringify(this.data.conversations || []));
+  }
+
+  normalizeImportedConversation(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const now = Date.now();
+    const messages = Array.isArray(raw.messages)
+      ? raw.messages
+          .filter((m) => m && typeof m === "object")
+          .map((m) => {
+            const msg = {
+              id: typeof m.id === "string" && m.id ? m.id : randomUUID(),
+              role: ["user", "assistant", "system", "tool"].includes(m.role) ? m.role : "assistant",
+              text: typeof m.text === "string" ? m.text : "",
+              createdAt: typeof m.createdAt === "number" ? m.createdAt : now,
+            };
+            if (Array.isArray(m.blocks)) msg.blocks = m.blocks;
+            return msg;
+          })
+      : [];
+    return {
+      id: randomUUID(),
+      title: String(raw.title || "Импортированный чат").trim().slice(0, 120) || "Импортированный чат",
+      createdAt: typeof raw.createdAt === "number" ? raw.createdAt : now,
+      updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : now,
+      workspace:
+        typeof raw.workspace === "string" && raw.workspace
+          ? raw.workspace
+          : this.settings.workspace || os.homedir(),
+      messages,
+      pinned: !!raw.pinned,
+      pinnedAt: typeof raw.pinnedAt === "number" ? raw.pinnedAt : 0,
+    };
+  }
+
+  async importConversations(payload) {
+    let items = [];
+    if (Array.isArray(payload)) items = payload;
+    else if (payload && typeof payload === "object" && Array.isArray(payload.conversations)) {
+      items = payload.conversations;
+    } else if (payload && typeof payload === "object" && (payload.messages || payload.title)) {
+      items = [payload];
+    } else {
+      throw new Error("Некорректный формат файла импорта.");
+    }
+
+    const imported = [];
+    for (const raw of items) {
+      const conv = this.normalizeImportedConversation(raw);
+      if (conv) {
+        this.data.conversations.push(conv);
+        imported.push(this.summary(conv));
+      }
+    }
+    if (!imported.length) throw new Error("В файле не найдено чатов для импорта.");
+    await this.save();
+    return imported;
   }
 }

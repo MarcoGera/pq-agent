@@ -300,26 +300,107 @@ button {
   padding-left: 6px;
 }
 
-.conv-del {
+.conv-actions {
   position: absolute;
-  right: 6px;
+  right: 5px;
   top: 50%;
   transform: translateY(-50%);
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  color: var(--muted-2);
+  display: flex;
+  align-items: center;
+  gap: 2px;
   opacity: 0;
-  transition: opacity 0.12s, background 0.12s, color 0.12s;
+  transition: opacity 0.12s;
 }
 
-.conv-item:hover .conv-del {
+.conv-item:hover .conv-actions,
+.conv-item.pinned .conv-actions {
   opacity: 1;
 }
 
-.conv-del:hover {
-  background: rgba(242, 125, 125, 0.14);
+.conv-pin,
+.conv-more {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted-2);
+  transition: background 0.12s, color 0.12s;
+}
+
+.conv-pin:hover,
+.conv-more:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.conv-item.pinned .conv-pin {
+  color: var(--accent);
+}
+
+.conv-item.pinned .conv-open {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.sidebar-actions {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+
+.side-action {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.side-action:hover {
+  background: var(--panel);
+  border-color: var(--border);
+  color: var(--text-2);
+}
+
+.chat-menu {
+  position: fixed;
+  z-index: 300;
+  min-width: 176px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--panel-2, #1b201d);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.chat-menu-item {
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  transition: background 0.1s, color 0.1s;
+}
+
+.chat-menu-item:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.chat-menu-item.danger {
   color: var(--danger);
+}
+
+.chat-menu-item.danger:hover {
+  background: rgba(242, 125, 125, 0.14);
 }
 
 .empty-list {

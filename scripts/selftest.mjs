@@ -40,7 +40,7 @@ try {
   check("fallback stream", fb.blocks.some((b) => b.kind === "tool") && !!fb.answer, `blocks=${fb.blocks.length}`);
 
   const fb2 = await runFallback({ text: "привет", workspace: ws, emit });
-  check("fallback greeting", fb2.answer.includes("Pickle"), fb2.answer.slice(0, 40));
+  check("fallback greeting", fb2.answer.includes("[PQ] Agent"), fb2.answer.slice(0, 40));
 } finally {
   await fs.rm(ws, { recursive: true, force: true }).catch(() => {});
 }

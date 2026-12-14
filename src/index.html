@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
@@ -29,6 +29,11 @@
           <span>Новый чат</span>
           <kbd>Ctrl N</kbd>
         </button>
+
+        <div class="sidebar-actions">
+          <button class="side-action" id="importChatsBtn" title="Импорт чатов из JSON">↓ Импорт</button>
+          <button class="side-action" id="exportAllChatsBtn" title="Экспорт всех чатов в JSON">↑ Экспорт</button>
+        </div>
 
         <div class="conv-list" id="convList"></div>
 
@@ -266,3 +271,4 @@
     <script type="module" src="app.js"></script>
   </body>
 </html>
+

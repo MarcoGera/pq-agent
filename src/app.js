@@ -8,6 +8,8 @@ const dom = {
   backdrop: el("backdrop"),
   convList: el("convList"),
   newChat: el("newChat"),
+  importChatsBtn: el("importChatsBtn"),
+  exportAllChatsBtn: el("exportAllChatsBtn"),
   wsChip: el("wsChip"),
   wsLabel: el("wsLabel"),
   modelChip: el("modelChip"),
@@ -269,6 +271,17 @@ function updateHeader() {
 
 /* ------------------------------ sidebar ------------------------------ */
 
+function sortConversations() {
+  state.conversations.sort((a, b) => {
+    const ap = a.pinned ? 1 : 0;
+    const bp = b.pinned ? 1 : 0;
+    if (ap !== bp) return bp - ap;
+    const at = a.pinned ? a.pinnedAt || a.updatedAt || 0 : a.updatedAt || 0;
+    const bt = b.pinned ? b.pinnedAt || b.updatedAt || 0 : b.updatedAt || 0;
+    return bt - at;
+  });
+}
+
 function renderSidebar() {
   dom.convList.innerHTML = "";
   if (!state.conversations.length) {
@@ -278,16 +291,27 @@ function renderSidebar() {
   }
   for (const conv of state.conversations) {
     const item = document.createElement("div");
-    item.className = "conv-item" + (conv.id === state.activeId ? " active" : "");
+    item.className =
+      "conv-item" +
+      (conv.id === state.activeId ? " active" : "") +
+      (conv.pinned ? " pinned" : "");
     item.dataset.id = conv.id;
     item.innerHTML =
       '<button class="conv-open" type="button">' +
       '<span class="conv-title"></span>' +
       '<span class="conv-time"></span>' +
       "</button>" +
-      '<button class="conv-del" type="button" title="Удалить чат">✕</button>';
-    item.querySelector(".conv-title").textContent = conv.title || "Новый чат";
+      '<div class="conv-actions">' +
+      '<button class="conv-pin" type="button"></button>' +
+      '<button class="conv-more" type="button" title="Действия с чатом">⋮</button>' +
+      "</div>";
+    const titleEl = item.querySelector(".conv-title");
+    titleEl.textContent = (conv.pinned ? "📌 " : "") + (conv.title || "Новый чат");
+    titleEl.title = conv.title || "Новый чат";
     item.querySelector(".conv-time").textContent = formatTime(conv.updatedAt);
+    const pinBtn = item.querySelector(".conv-pin");
+    pinBtn.textContent = conv.pinned ? "★" : "☆";
+    pinBtn.title = conv.pinned ? "Открепить чат" : "Закрепить чат";
     dom.convList.appendChild(item);
   }
 }
@@ -297,9 +321,118 @@ function upsertConversation(summary) {
   const idx = state.conversations.findIndex((c) => c.id === summary.id);
   if (idx === -1) state.conversations.unshift(summary);
   else state.conversations[idx] = { ...state.conversations[idx], ...summary };
-  state.conversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  sortConversations();
   renderSidebar();
 }
+
+/* ------------------------------ chat actions ------------------------------ */
+
+async function renameChatPrompt(id) {
+  const conv =
+    state.conversations.find((c) => c.id === id) ||
+    (state.activeConv?.id === id ? state.activeConv : null);
+  if (!conv) return;
+  const next = prompt("Название чата", conv.title || "");
+  if (next == null) return;
+  const summary = await window.pqAgent.renameConversation(id, next);
+  if (summary) {
+    if (state.activeConv?.id === id) state.activeConv.title = summary.title;
+    upsertConversation(summary);
+    updateHeader();
+  }
+}
+
+async function togglePinChat(id, value) {
+  const conv = state.conversations.find((c) => c.id === id);
+  if (!conv) return;
+  const next = typeof value === "boolean" ? value : !conv.pinned;
+  const summary = await window.pqAgent.pinConversation(id, next);
+  if (summary) upsertConversation(summary);
+}
+
+async function exportChat(id) {
+  try {
+    const res = await window.pqAgent.exportConversation(id || null);
+    if (!res || res.canceled) return;
+    if (res.ok) toast("Чат сохранён в файл");
+    else if (res.error) toast(res.error, "error");
+  } catch (e) {
+    toast("Не удалось экспортировать: " + (e?.message || e), "error");
+  }
+}
+
+async function importChats() {
+  try {
+    const res = await window.pqAgent.importConversations();
+    if (!res || res.canceled) return;
+    if (res.ok) {
+      for (const summary of res.conversations || []) {
+        const idx = state.conversations.findIndex((c) => c.id === summary.id);
+        if (idx === -1) state.conversations.push(summary);
+        else state.conversations[idx] = summary;
+      }
+      sortConversations();
+      renderSidebar();
+      toast(`Импортировано чатов: ${res.imported}`);
+    } else if (res.error) {
+      toast(res.error, "error");
+    }
+  } catch (e) {
+    toast("Не удалось импортировать: " + (e?.message || e), "error");
+  }
+}
+
+let chatMenuEl = null;
+
+function closeChatMenu() {
+  if (chatMenuEl) {
+    chatMenuEl.remove();
+    chatMenuEl = null;
+  }
+}
+
+function openChatMenu(ev, id) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  closeChatMenu();
+  const conv = state.conversations.find((c) => c.id === id);
+  if (!conv) return;
+
+  const menu = document.createElement("div");
+  menu.className = "chat-menu";
+  const actions = [
+    ["Переименовать", () => renameChatPrompt(id)],
+    [conv.pinned ? "Открепить" : "Закрепить", () => togglePinChat(id)],
+    ["Экспорт чата", () => exportChat(id)],
+    ["Удалить", () => deleteConversation(id), "danger"],
+  ];
+  for (const [label, action, kind] of actions) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chat-menu-item" + (kind ? " " + kind : "");
+    btn.textContent = label;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeChatMenu();
+      action();
+    });
+    menu.appendChild(btn);
+  }
+  document.body.appendChild(menu);
+  chatMenuEl = menu;
+
+  const rect = menu.getBoundingClientRect();
+  const x = Math.min(ev.clientX, window.innerWidth - rect.width - 8);
+  const y = Math.min(ev.clientY, window.innerHeight - rect.height - 8);
+  menu.style.left = Math.max(8, x) + "px";
+  menu.style.top = Math.max(8, y) + "px";
+
+  setTimeout(() => {
+    document.addEventListener("mousedown", closeChatMenu, { once: true });
+    document.addEventListener("scroll", closeChatMenu, { once: true, capture: true });
+  }, 0);
+}
+
 
 /* ------------------------------ messages ------------------------------ */
 
@@ -938,25 +1071,38 @@ function bind() {
   dom.backdrop.addEventListener("click", closeSidebar);
 
   dom.convList.addEventListener("click", (ev) => {
-    const del = ev.target.closest(".conv-del");
+    const pin = ev.target.closest(".conv-pin");
+    const more = ev.target.closest(".conv-more");
+    const open = ev.target.closest(".conv-open");
     const item = ev.target.closest(".conv-item");
     if (!item) return;
     const id = item.dataset.id;
-    if (del) deleteConversation(id);
-    else if (id !== state.activeId) openConversation(id);
+    if (pin) togglePinChat(id);
+    else if (more) openChatMenu(ev, id);
+    else if (open && id !== state.activeId) openConversation(id);
     else closeSidebar();
   });
 
+  dom.convList.addEventListener("contextmenu", (ev) => {
+    const item = ev.target.closest(".conv-item");
+    if (!item) return;
+    openChatMenu(ev, item.dataset.id);
+  });
+
+  dom.convList.addEventListener("dblclick", (ev) => {
+    const title = ev.target.closest(".conv-title");
+    const item = ev.target.closest(".conv-item");
+    if (!title || !item) return;
+    ev.preventDefault();
+    renameChatPrompt(item.dataset.id);
+  });
+
+  dom.importChatsBtn.addEventListener("click", importChats);
+  dom.exportAllChatsBtn.addEventListener("click", () => exportChat(null));
+
   dom.chatTitle.addEventListener("dblclick", async () => {
     if (!state.activeConv) return;
-    const title = prompt("Название чата", state.activeConv.title || "");
-    if (title == null) return;
-    const summary = await window.pqAgent.renameConversation(state.activeConv.id, title);
-    if (summary) {
-      state.activeConv.title = summary.title;
-      upsertConversation(summary);
-      updateHeader();
-    }
+    renameChatPrompt(state.activeConv.id);
   });
 
   dom.sendBtn.addEventListener("click", sendMessage);
@@ -1094,6 +1240,7 @@ async function init() {
   state.versions = s.versions || {};
   state.thoughts = s.settings.showThoughts !== false;
 
+  sortConversations();
   applyModel();
   refreshWorkspaceUI();
   renderSidebar();

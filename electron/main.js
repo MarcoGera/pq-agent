@@ -311,6 +311,50 @@ function registerIpc() {
     return store.renameConversation(id, title);
   });
 
+  ipcMain.handle("conv:pin", async (_e, { id, pinned } = {}) => {
+    return store.pinConversation(id, pinned);
+  });
+
+  ipcMain.handle("conv:export", async (_e, { id } = {}) => {
+    const conv = id ? store.getConversation(id) : null;
+    const payload = id
+      ? store.exportConversation(id)
+      : { exportedAt: new Date().toISOString(), conversations: store.exportAllConversations() };
+    if (!payload) return { ok: false, error: "Чат не найден" };
+    const safe = (conv?.title || "chat").replace(/[^\wа-яА-ЯёЁ -]+/g, "").trim().slice(0, 40) || "chat";
+    const defName = id ? `pq-agent-chat-${safe}.json` : "pq-agent-chats.json";
+    const res = await dialog.showSaveDialog(win, {
+      title: id ? "Экспорт чата" : "Экспорт всех чатов",
+      defaultPath: path.join(app.getPath("documents"), defName),
+      filters: [{ name: "JSON", extensions: ["json"] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    await fs.promises.writeFile(res.filePath, JSON.stringify(payload, null, 2), "utf8");
+    return { ok: true, path: res.filePath };
+  });
+
+  ipcMain.handle("conv:import", async () => {
+    const res = await dialog.showOpenDialog(win, {
+      title: "Импорт чатов",
+      properties: ["openFile"],
+      filters: [{ name: "JSON", extensions: ["json"] }],
+    });
+    if (res.canceled || !res.filePaths?.length) return { ok: false, canceled: true };
+    const raw = await fs.promises.readFile(res.filePaths[0], "utf8");
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { ok: false, error: "Не удалось прочитать JSON-файл." };
+    }
+    try {
+      const imported = await store.importConversations(parsed);
+      return { ok: true, imported: imported.length, conversations: imported };
+    } catch (e) {
+      return { ok: false, error: e?.message || String(e) };
+    }
+  });
+
   ipcMain.handle("conv:set-workspace", async (_e, { id, workspace } = {}) => {
     const conv = store.getConversation(id);
     if (!conv) return null;
